@@ -201,39 +201,56 @@
   var form = $("#quoteForm");
   var mailOk = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); };
   if (form) {
-    var err = $("#formErr"), ok = $("#formOk");
-    form.addEventListener("submit", function (e) {
+    var err = $("#formErr"), ok = $("#formOk"), submit = $('button[type="submit"]', form);
+    var quoteStatus = "";
+    var quoteFailure = "No pudimos guardar tu solicitud. Inténtalo de nuevo o escríbenos al correo de contacto.";
+    function renderQuoteSubmit() {
+      submit.textContent = tr(submit.disabled ? "Enviando…" : "Enviar solicitud");
+    }
+    function showQuoteStatus(message, failed) {
+      quoteStatus = message;
+      err.hidden = !message || !failed;
+      ok.hidden = !message || failed;
+      if (message) (failed ? err : ok).textContent = tr(message);
+    }
+    onLang.push(function () {
+      showQuoteStatus(quoteStatus, !err.hidden);
+      renderQuoteSubmit();
+    });
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
+      if (submit.disabled) return;
       var name = $("#f-name"), org = $("#f-org"), mail = $("#f-mail"), msg = $("#f-msg");
-      var type = $('input[name="tipo"]:checked', form), typeText = type ? type.nextElementSibling.textContent : "-";
+      var type = $('input[name="tipo"]:checked', form);
       [name, mail, msg].forEach(function (f) { f.removeAttribute("aria-invalid"); });
       var bad = null, text = "";
       if (!name.value.trim()) { bad = name; text = "Escribe tu nombre."; }
       else if (!mailOk(mail.value.trim())) { bad = mail; text = "Escribe un correo válido, por ejemplo nombre@institucion.edu.bo."; }
       else if (msg.value.trim().length < 5) { bad = msg; text = "Cuéntanos brevemente qué necesitas."; }
-      ok.hidden = true;
-      if (bad) { bad.setAttribute("aria-invalid", "true"); err.textContent = tr(text); err.hidden = false; bad.focus(); return; }
-      err.hidden = true;
-      var who = org.value.trim() || name.value.trim();
-      var subject = tr("Solicitud de cotización") + " | " + who;
-      var body = [
-        tr("Nombre") + ": " + name.value.trim(),
-        tr("Institución o empresa") + ": " + (org.value.trim() || "-"),
-        tr("Correo") + ": " + mail.value.trim(),
-        tr("Qué necesitas") + ": " + typeText,
-        "",
-        msg.value.trim()
-      ].join("\n");
-      // Además del correo, la solicitud queda guardada para verla en el panel de administración.
-      if (location.protocol !== "file:") {
-        fetch("/api/solicitudes", {
-          method: "POST", keepalive: true, credentials: "same-origin", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nombre: name.value.trim(), institucion: org.value.trim(), email: mail.value.trim(), tipo: type ? type.value : "", mensaje: msg.value.trim(), sitio_web: (form.querySelector('[name="sitio_web"]') || {}).value || "" })
-        }).catch(function () {});
+      if (bad) { bad.setAttribute("aria-invalid", "true"); showQuoteStatus(text, true); bad.focus(); return; }
+      showQuoteStatus("");
+      submit.disabled = true;
+      submit.setAttribute("aria-busy", "true");
+      renderQuoteSubmit();
+      try {
+        var response = await fetch("/api/solicitudes", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: name.value.trim(), institucion: org.value.trim(), email: mail.value.trim(),
+            tipo: type ? type.value : "", mensaje: msg.value.trim(), sitio_web: $("#f-web").value
+          })
+        });
+        var receipt = response.status === 201 ? await response.json() : null;
+        if (!receipt || !Number.isInteger(receipt.id) || receipt.id < 1) throw new Error("Solicitud sin confirmación.");
+        form.reset();
+        showQuoteStatus("Recibimos tu solicitud. Te responderemos al correo que indicaste.");
+      } catch (error) {
+        showQuoteStatus(quoteFailure, true);
+      } finally {
+        submit.disabled = false;
+        submit.removeAttribute("aria-busy");
+        renderQuoteSubmit();
       }
-      window.location.href = "mailto:" + MAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-      ok.textContent = tr("Abrimos tu correo con la solicitud lista. Si no se abrió, escríbenos a contacto.orbit.bo@gmail.com.");
-      ok.hidden = false;
     });
   }
 

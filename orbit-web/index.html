@@ -423,10 +423,10 @@
           <li><svg aria-hidden="true"><use href="#i-pin"/></svg><span>Cochabamba, Bolivia</span></li>
         </ul>
       </div>
-      <form class="form" id="quoteForm" novalidate>
-        <div class="f"><label for="f-name">Nombre</label><input id="f-name" name="nombre" autocomplete="name" placeholder="Tu nombre" required></div>
-        <div class="f"><label for="f-org">Institución o empresa</label><input id="f-org" name="institucion" autocomplete="organization" placeholder="Nombre de tu institución"></div>
-        <div class="f full"><label for="f-mail">Correo</label><input id="f-mail" name="correo" type="email" autocomplete="email" placeholder="nombre@institucion.edu.bo" required></div>
+      <form class="form" id="quoteForm" action="/api/solicitudes" method="post" novalidate>
+        <div class="f"><label for="f-name">Nombre</label><input id="f-name" name="nombre" autocomplete="name" placeholder="Tu nombre" maxlength="120" required></div>
+        <div class="f"><label for="f-org">Institución o empresa</label><input id="f-org" name="institucion" autocomplete="organization" placeholder="Nombre de tu institución" maxlength="160"></div>
+        <div class="f full"><label for="f-mail">Correo</label><input id="f-mail" name="correo" type="email" autocomplete="email" placeholder="nombre@institucion.edu.bo" maxlength="160" required></div>
         <fieldset class="chips full">
           <legend>Qué necesitas</legend>
           <div>
@@ -440,11 +440,10 @@
           </div>
         </fieldset>
         <div class="hp" aria-hidden="true"><label for="f-web">Sitio web</label><input id="f-web" name="sitio_web" tabindex="-1" autocomplete="off"></div>
-        <div class="f full"><label for="f-msg">Mensaje</label><textarea id="f-msg" name="mensaje" rows="4" placeholder="Por ejemplo: queremos un simulador del ecógrafo de nuestro laboratorio" required></textarea></div>
+        <div class="f full"><label for="f-msg">Mensaje</label><textarea id="f-msg" name="mensaje" rows="4" placeholder="Por ejemplo: queremos un simulador del ecógrafo de nuestro laboratorio" maxlength="3000" required></textarea></div>
         <p class="ferr full" id="formErr" role="alert" hidden></p>
         <p class="fok full" id="formOk" role="status" hidden></p>
         <div class="form-foot full">
-          <small>Se abrirá tu correo con la solicitud lista para enviar.</small>
           <button class="btn btn-brand" type="submit">Enviar solicitud</button>
         </div>
       </form>

@@ -14,6 +14,24 @@ test("migrations preserve data across concurrent reruns and database enforces ac
   const tag = randomBytes(6).toString("hex");
   try {
     await Promise.all([migrate(), migrate()]);
+    assert.equal(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      "America/La_Paz",
+    );
+    const connectionTimes = await Promise.all(
+      [1, 2].map(() =>
+        query(
+          "SELECT @@SESSION.time_zone AS zone, CAST(? AS DATETIME) AS local_time",
+          [new Date("2026-11-26T02:15:00Z")],
+        ),
+      ),
+    );
+    for (const [clock] of connectionTimes)
+      assert.deepEqual(clock, {
+        zone: "-04:00",
+        local_time: "2026-11-25 22:15:00",
+      });
+
     userId = await insert("usuarios", {
       nombre: "Migration",
       apellido: tag,

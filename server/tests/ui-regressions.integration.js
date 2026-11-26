@@ -25,7 +25,8 @@ test("browser: account/import requests stay in their view, credentials remain ex
   let browser;
   try {
     browser = await chromium.launch(chromiumLaunchOptions());
-    const page = await browser.newPage();
+    const page = await browser.newPage({ timezoneId: "Asia/Tokyo" });
+    await page.clock.setFixedTime(new Date("2026-11-26T02:15:00Z"));
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -58,7 +59,8 @@ test("browser: account/import requests stay in their view, credentials remain ex
         result = { user: user(), csrf: "c".repeat(64) };
       else if (endpoint === "auth/google/status")
         result = { enabled: false, linked: false };
-      else if (endpoint === "dashboard") result = { stats: {} };
+      else if (endpoint === "dashboard")
+        result = { rol: role, stats: {}, pendientes: [], recientes: [] };
       else if (endpoint === "opciones")
         result = {
           universidades: [{ id: 1, nombre: "Institución" }],
@@ -170,6 +172,10 @@ test("browser: account/import requests stay in their view, credentials remain ex
     const downloaded = page.waitForEvent("download");
     await page.locator("#credBtn").click();
     const download = await downloaded;
+    assert.equal(
+      download.suggestedFilename(),
+      "orbit-contrasenas-2026-11-25.csv",
+    );
     const csv = await readFile(await download.path(), "utf8");
     assert.match(csv, /"'=HYPERLINK/);
     assert.match(csv, /"'@student"/);
@@ -190,6 +196,10 @@ test("browser: account/import requests stay in their view, credentials remain ex
     assert.equal(await page.locator("#impGo").count(), 0);
 
     role = "estudiante";
+    await page.goto(base + "/panel.html");
+    await page
+      .getByRole("heading", { name: "Buenas noches, Revisión" })
+      .waitFor({ state: "visible" });
     await page.goto(base + "/panel.html?account=independent#/plan");
     await page.locator("#page h1").waitFor({ state: "visible" });
     await page

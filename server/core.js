@@ -2,6 +2,10 @@ import mysql from "mysql2/promise";
 import { AsyncLocalStorage } from "node:async_hooks";
 import bcrypt from "bcryptjs";
 import { createHmac } from "node:crypto";
+import {
+  databaseConnectionOptions,
+  setBoliviaTimeZone,
+} from "./database-config.js";
 
 export class HttpError extends Error {
   constructor(status, message, fields) {
@@ -14,11 +18,7 @@ export const fail = (status, message, fields) => {
   throw new HttpError(status, message, fields);
 };
 export const pool = mysql.createPool({
-  host: process.env.DB_HOST || "127.0.0.1",
-  port: Number(process.env.DB_PORT || 3306),
-  database: process.env.DB_NAME || "orbit",
-  user: process.env.DB_USER || "orbit_app",
-  password: process.env.DB_PASSWORD || "",
+  ...databaseConnectionOptions(),
   connectionLimit: 10,
   waitForConnections: true,
   queueLimit: 100,
@@ -27,6 +27,12 @@ export const pool = mysql.createPool({
   decimalNumbers: true,
   multipleStatements: false,
   connectTimeout: 10000,
+});
+pool.on("connection", (connection) => {
+  // The driver queues this before the first application query on the connection.
+  connection.query(setBoliviaTimeZone, (error) => {
+    if (error) connection.stream.destroy(error);
+  });
 });
 const context = new AsyncLocalStorage();
 export async function query(sql, params = []) {

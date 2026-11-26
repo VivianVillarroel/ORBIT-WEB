@@ -12,6 +12,7 @@ import {
 import path from "node:path";
 import { createBackup } from "../scripts/backup.js";
 import { pool, query, ident } from "../core.js";
+import { setBoliviaTimeZone } from "../database-config.js";
 
 if (!/test/.test(process.env.DB_NAME || ""))
   throw new Error(
@@ -118,7 +119,7 @@ test("backup restores all pages, JSON types, exact numbers and escaped/binary da
     );
     assert.equal(zone.current_zone, "+09:00");
     await restoreConnection.query("SET SESSION sql_mode=DEFAULT");
-    await restoreConnection.query("SET SESSION time_zone=DEFAULT");
+    await restoreConnection.query(setBoliviaTimeZone);
     restoreConnection.release();
     restoreConnection = null;
     const select = (table) =>
@@ -133,9 +134,7 @@ test("backup restores all pages, JSON types, exact numbers and escaped/binary da
       await restoreConnection
         .query("SET SESSION sql_mode=DEFAULT")
         .catch(() => {});
-      await restoreConnection
-        .query("SET SESSION time_zone=DEFAULT")
-        .catch(() => {});
+      await restoreConnection.query(setBoliviaTimeZone).catch(() => {});
       restoreConnection.release();
     }
     await query(`DROP TABLE IF EXISTS ${ident(restored)}`);

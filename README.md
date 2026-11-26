@@ -6,6 +6,10 @@ Plataforma educativa con web HTML/CSS/JavaScript, API Node.js/Express, MySQL y l
 
 Requisitos: Node.js 22 actualizado y MySQL 8.4 LTS para producción nueva; se conserva compatibilidad con MySQL 8.0.16+ para instalaciones heredadas. Instala las dependencias con `npm ci`. Copia `.env.example` a `.env`, configura la base y genera un secreto aleatorio de al menos 48 caracteres para `SESSION_SECRET`.
 
+Para una base de datos alojada con TLS, configura `DB_TLS=true`. ORBIT exige cifrado y verifica el certificado y el nombre del servidor.
+
+ORBIT usa `America/La_Paz` para las fechas y horas de la aplicación. Cada conexión a la base de datos fija su sesión a `-04:00`. El respaldo SQL usa UTC para restaurar los instantes con precisión.
+
 1. Crea una base vacía con codificación `utf8mb4`, o restaura una copia de tu instalación.
 2. Ejecuta `npm run db:migrate`. Crea tablas y columnas faltantes sin borrar registros. No instala usuarios ni contraseñas de demostración.
 3. Ejecuta `npm run admin:create` para una instalación nueva. La contraseña se lee de `ORBIT_ADMIN_PASSWORD` en el entorno, nunca de argumentos de consola. Mínimo 12 caracteres y máximo 72 bytes.
@@ -85,6 +89,8 @@ Unity tiene su espacio reservado dentro de la web y permanece **vacío y desacti
 Para habilitar una práctica Unity terminada: publicar su compilación WebGL y su plantilla en `orbit-web/simuladores/<practica>/`, asociar `simuladores/<practica>/index.html` al laboratorio, y configurar `UNITY_WEBGL_ENABLED=true`. La plantilla M2 vacía debe sustituirse por la nueva plantilla WebGL: cambiar solamente la variable no instala Unity ni su evaluación. **No existe todavía una rúbrica de nota automática validada por el servidor ni una integración de notas con el sistema académico de una universidad.** Nunca se debe aceptar como nota oficial un puntaje arbitrario enviado desde JavaScript/Unity.
 
 ## Seguridad y despliegue
+
+Para MonsterASP.NET, usa el paquete ZIP y el web.config descritos en la [guía de despliegue en MonsterASP](deploy/monsterasp/README.md).
 
 Las contraseñas nuevas usan bcrypt con coste 12. Los hashes heredados bcrypt `$2y$` siguen siendo compatibles. Las sesiones se guardan en MySQL y expiran por inactividad y por duración absoluta. Cada petición revalida la cuenta activa y su versión de autenticación. Hay límites de acceso por IP y por cuenta en MySQL; consultas SQL parametrizadas; listas explícitas de campos editables; comprobaciones de rol y ámbito en cada recurso; protección CSRF y de origen; cookies HttpOnly y SameSite; y CSP con nonce para scripts embebidos, incluyendo Unity.
 

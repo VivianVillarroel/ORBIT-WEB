@@ -1,5 +1,9 @@
 import mysql from "mysql2/promise";
 import { pathToFileURL } from "node:url";
+import {
+  databaseConnectionOptions,
+  setBoliviaTimeZone,
+} from "../../server/database-config.js";
 
 const technicalTables = new Set([
   "orbit_sessions",
@@ -259,14 +263,11 @@ export async function checkProduction(env = process.env) {
   let connection;
   try {
     connection = await mysql.createConnection({
-      host: env.DB_HOST || "127.0.0.1",
-      port: Number(env.DB_PORT || 3306),
-      database: env.DB_NAME,
-      user: env.DB_USER,
-      password: env.DB_PASSWORD,
+      ...databaseConnectionOptions(env),
       connectTimeout: 5000,
       multipleStatements: false,
     });
+    await connection.query(setBoliviaTimeZone);
     const [[database]] = await connection.execute(
       "SELECT VERSION() AS version",
     );

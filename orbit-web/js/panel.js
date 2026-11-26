@@ -15,8 +15,15 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ic(id) { return '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var BOLIVIA_ZONE = "America/La_Paz";
+  var boliviaHour = new Intl.DateTimeFormat("es-BO", { timeZone: BOLIVIA_ZONE, hour: "numeric", hourCycle: "h23" });
   function fdate(d) { if (!d) return "—"; var p = String(d).slice(0, 10).split("-"); return +p[2] + " " + MESES[+p[1] - 1] + " " + p[0]; }
   function fdt(d) { if (!d) return "—"; return fdate(d) + ", " + String(d).slice(11, 16); }
+  function boliviaDate() {
+    var parts = new Intl.DateTimeFormat("es-BO", { timeZone: BOLIVIA_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts();
+    var date = Object.fromEntries(parts.map(function (part) { return [part.type, part.value]; }));
+    return date.year + "-" + date.month + "-" + date.day;
+  }
   function bs(n) { return "Bs " + Number(n || 0).toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function num(n) { return n == null || n === "" ? "—" : esc(n); }
   function ids(s) { return s ? String(s).split(",").map(Number) : []; }
@@ -672,7 +679,7 @@
       (o.actions ? '<div class="hp-actions">' + o.actions + "</div>" : "") + '</div><div class="hp-img"><img src="' + o.img + '" alt="" loading="eager">' +
       (o.badge ? '<span class="hp-badge">' + o.badge + "</span>" : "") + "</div></section>";
   }
-  function saludo() { var h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; }
+  function saludo() { var h = +boliviaHour.formatToParts().find(function (part) { return part.type === "hour"; }).value; return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; }
   var DONE = { 1: ["Completada", "ok"], 0: ["En curso", "warn"] };
 
   function viewHome() {
@@ -1266,7 +1273,7 @@
         h += "</div>";
         $("#impRes").innerHTML = h; $("#impPrev").innerHTML = ""; filas = [];
         if ($("#credBtn")) $("#credBtn").addEventListener("click", function () {
-          downloadCSV("orbit-contrasenas-" + new Date().toISOString().slice(0, 10) + ".csv", ["nombre", "email", "codigo", "carrera", "contrasena"], r.credenciales.map(function (c) { return [c.nombre, c.email, c.codigo, c.carrera, c.password]; }));
+          downloadCSV("orbit-contrasenas-" + boliviaDate() + ".csv", ["nombre", "email", "codigo", "carrera", "contrasena"], r.credenciales.map(function (c) { return [c.nombre, c.email, c.codigo, c.carrera, c.password]; }));
         });
         loadOpts().catch(fail);
       }).catch(function (e) { if (version === viewVersion && page.contains(btn)) { btn.lastChild.textContent = "Importar " + filas.length + " filas"; fail(e); } })
