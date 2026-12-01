@@ -8,6 +8,7 @@ import path from "node:path";
 import { query, loadUser, fail, audit, HttpError } from "./core.js";
 import { SQLSessionStore } from "./session-store.js";
 import { auth, limit } from "./auth.js";
+import { authenticateApiSession } from "./api-session.js";
 import { catalogs, people } from "./routes/catalogs.js";
 import { classes } from "./routes/classes.js";
 import { content, webRoot, contentList } from "./routes/content.js";
@@ -107,6 +108,24 @@ export function createApp({
     res.vary("Cookie");
     next();
   });
+  app.use("/api", (req, res, next) => {
+    res.vary("Origin");
+    if (req.get("origin")) {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      if (
+        req.method === "OPTIONS" &&
+        req.get("access-control-request-method")
+      ) {
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+        res.setHeader(
+          "Access-Control-Allow-Headers",
+          "Authorization, Content-Type",
+        );
+        return res.status(204).end();
+      }
+    }
+    next();
+  });
   app.use(
     "/api",
     rateLimit({
@@ -135,8 +154,9 @@ export function createApp({
       },
     }),
   );
+  app.use("/api", authenticateApiSession);
   app.use(["/api", "/uploads", "/simuladores"], async (req, res, next) => {
-    if (req.session.uid) {
+    if (!req.apiSessionId && req.session.uid) {
       const u = await loadUser(req.session.uid);
       if (
         !u?.activo ||
@@ -194,9 +214,16 @@ export function createApp({
       fail(404, "Ruta no encontrada.");
     const p = raw.split("/");
     if (req.method !== "GET") {
+      const tokenLogin =
+        req.method === "POST" &&
+        p.length === 2 &&
+        p[0] === "auth" &&
+        p[1] === "token";
       if (
-        (req.get("origin") && req.get("origin") !== origin) ||
-        req.get("sec-fetch-site") === "cross-site"
+        !req.apiSessionId &&
+        !tokenLogin &&
+        ((req.get("origin") && req.get("origin") !== origin) ||
+          req.get("sec-fetch-site") === "cross-site")
       )
         fail(403, "Origen no permitido.");
       const publicPost =
@@ -211,7 +238,7 @@ export function createApp({
               "forgot",
               "reset",
             ].includes(p[1])));
-      if (!publicPost) {
+      if (!publicPost && !tokenLogin && !req.apiSessionId) {
         const sent = req.get("x-csrf-token"),
           expected = req.session?.csrf;
         if (

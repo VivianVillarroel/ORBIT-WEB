@@ -114,6 +114,38 @@ test("HTTP boundaries protect source, configuration, CSRF and security headers",
       body: "{}",
     });
     assert.equal(cross.status, 403);
+    const external = { Origin: "https://unity.example.invalid" };
+    const preflight = await fetch(base + "/api/practicas/intentos", {
+      method: "OPTIONS",
+      headers: {
+        ...external,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization,content-type",
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+    assert.match(preflight.headers.get("access-control-allow-methods"), /POST/);
+    assert.match(
+      preflight.headers.get("access-control-allow-headers"),
+      /Authorization/i,
+    );
+    assert.equal(
+      preflight.headers.get("access-control-allow-credentials"),
+      null,
+    );
+    const tokenLogin = await fetch(base + "/api/auth/token", {
+      method: "POST",
+      headers: { ...external, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(tokenLogin.status, 422);
+    assert.equal(tokenLogin.headers.get("access-control-allow-origin"), "*");
+    const invalidToken = await fetch(base + "/api/auth/me", {
+      headers: { ...external, Authorization: "Bearer invalid" },
+    });
+    assert.equal(invalidToken.status, 401);
+    assert.equal(invalidToken.headers.get("access-control-allow-origin"), "*");
     const malformed = await fetch(base + "/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

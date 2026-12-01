@@ -72,6 +72,7 @@ test("runtime grants reject broad privileges, business deletion and inherited ro
     "libro_resultados",
     "clase_laboratorio",
     "practicas",
+    "intentos_simulador",
     "licencias",
     "planes",
     "suscripciones",

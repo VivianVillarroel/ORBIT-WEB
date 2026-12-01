@@ -250,6 +250,27 @@ CREATE TABLE IF NOT EXISTS practicas (
   CONSTRAINT fk_pr_clase FOREIGN KEY (clase_id) REFERENCES clases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Intentos de M2 evaluados por el servidor
+CREATE TABLE IF NOT EXISTS intentos_simulador (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  estudiante_id   INT UNSIGNED NOT NULL,
+  clase_id        INT UNSIGNED NOT NULL,
+  laboratorio_id  INT UNSIGNED NOT NULL,
+  solicitud_id    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  creado_en       DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  paso_en         DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  pasos           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  practica_id     INT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_intento_solicitud (estudiante_id, clase_id, laboratorio_id, solicitud_id),
+  UNIQUE KEY uq_intento_practica (practica_id),
+  CONSTRAINT fk_intento_estudiante FOREIGN KEY (estudiante_id) REFERENCES estudiantes (id) ON DELETE CASCADE,
+  CONSTRAINT fk_intento_clase FOREIGN KEY (clase_id) REFERENCES clases (id) ON DELETE CASCADE,
+  CONSTRAINT fk_intento_laboratorio FOREIGN KEY (laboratorio_id) REFERENCES laboratorios (id) ON DELETE CASCADE,
+  CONSTRAINT fk_intento_practica FOREIGN KEY (practica_id) REFERENCES practicas (id) ON DELETE CASCADE,
+  CONSTRAINT ck_intento_pasos CHECK (pasos BETWEEN 0 AND 8)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Licencias contratadas por cada institución (piloto, licencia de 35 Bs por estudiante, proyecto a medida)
 CREATE TABLE IF NOT EXISTS licencias (
   id                     INT UNSIGNED NOT NULL AUTO_INCREMENT,

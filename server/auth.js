@@ -23,6 +23,7 @@ import {
   requireUser,
   audit,
 } from "./core.js";
+import { issueApiSession } from "./api-session.js";
 
 const digest = (value) =>
   createHmac("sha256", process.env.SESSION_SECRET).update(value).digest("hex");
@@ -146,7 +147,7 @@ export async function auth(req, res, parts) {
     req.session.csrf ||= randomBytes(32).toString("hex");
     return res.json({ csrf: req.session.csrf });
   }
-  if (a === "login" && method === "POST") {
+  if ((a === "login" || a === "token") && method === "POST") {
     const d = validate({ email }, b);
     if (
       typeof b.password !== "string" ||
@@ -181,7 +182,11 @@ export async function auth(req, res, parts) {
         actorRole: user.rol,
       });
     });
-    return res.json(await signIn(req, await loadUser(row.id)));
+    const user = await loadUser(row.id);
+    if (!user?.activo) fail(401, "La cuenta no está disponible.");
+    return res.json(
+      await (a === "token" ? issueApiSession(req, user) : signIn(req, user)),
+    );
   }
   if (a === "register" && method === "POST") {
     const d = validate(
@@ -287,7 +292,10 @@ export async function auth(req, res, parts) {
   }
   const u = requireUser(req);
   if (a === "me" && method === "GET")
-    return res.json({ user: publicUser(u), csrf: req.session.csrf });
+    return res.json({
+      user: publicUser(u),
+      csrf: req.apiSessionId ? undefined : req.session.csrf,
+    });
   if (a === "me" && method === "PUT") {
     const changes = validate(
       {
@@ -319,6 +327,14 @@ export async function auth(req, res, parts) {
       entity: "usuarios",
       entityId: u.id,
     });
+    if (req.apiSessionId) {
+      await new Promise((resolve, reject) =>
+        req.sessionStore.destroy(req.apiSessionId, (e) =>
+          e ? reject(e) : resolve(),
+        ),
+      );
+      return res.json({ ok: true });
+    }
     await new Promise((resolve, reject) =>
       req.session.destroy((e) => (e ? reject(e) : resolve())),
     );
@@ -351,7 +367,12 @@ export async function auth(req, res, parts) {
           entityId: u.id,
         });
       });
-      return res.json(await signIn(req, await loadUser(u.id)));
+      const user = await loadUser(u.id);
+      return res.json(
+        await (req.apiSessionId
+          ? issueApiSession(req, user)
+          : signIn(req, user)),
+      );
     }
     const d = validate({ email }, b);
     if (await val("SELECT id FROM usuarios WHERE email=?", [d.email]))
@@ -396,7 +417,10 @@ export async function auth(req, res, parts) {
       "Cambio de correo en ORBIT",
       "El correo de tu cuenta ORBIT fue cambiado. Si no realizaste este cambio, contacta al administrador.",
     ).catch(() => console.error("Security notification delivery failed"));
-    return res.json(await signIn(req, await loadUser(u.id)));
+    const user = await loadUser(u.id);
+    return res.json(
+      await (req.apiSessionId ? issueApiSession(req, user) : signIn(req, user)),
+    );
   }
   fail(404, "Ruta no encontrada.");
 }

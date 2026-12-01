@@ -33,6 +33,7 @@ const businessTables = [
   "libro_resultados",
   "clase_laboratorio",
   "practicas",
+  "intentos_simulador",
   "licencias",
   "planes",
   "suscripciones",
@@ -279,7 +280,7 @@ export async function checkProduction(env = process.env) {
         ),
       );
     const [migrations] = await connection.execute(
-      "SELECT version FROM orbit_schema_migrations WHERE version='20261105_soft_delete'",
+      "SELECT version FROM orbit_schema_migrations WHERE version='20261126_intentos_simulador'",
     );
     if (!migrations.length)
       findings.push(

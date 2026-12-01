@@ -19,6 +19,8 @@ import {
 } from "../core.js";
 import { sql, scoped } from "../sql.js";
 import { academicData } from "./academic.js";
+import { simulatorAttempts } from "./simulator-attempts.js";
+import { m2Model } from "../simulator-m2.js";
 export async function dashboard(req, res, p) {
   if (req.method !== "GET" || p.length !== 1) fail(405, "Método no permitido.");
   const u = requireUser(req),
@@ -119,6 +121,7 @@ export async function options(req, res, p) {
   return res.json(out);
 }
 export async function practices(req, res, p) {
+  if (p[1] === "intentos") return simulatorAttempts(req, res, p);
   const u = requireUser(req),
     m = req.method;
   if (m === "GET" && p.length === 1) {
@@ -237,6 +240,11 @@ export async function practices(req, res, p) {
         ))
       )
         fail(409, "La clase debe estar activa para registrar prácticas.");
+      if (d.clase_id && content.modelo_url === m2Model)
+        fail(
+          409,
+          "Las prácticas asignadas de M2 se entregan mediante el simulador.",
+        );
       const next = {
         ...d,
         modalidad: d.modalidad || "3D",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { query, insert, hashPassword, pool } from "../core.js";
 import { migrate } from "../scripts/migrate.js";
 import { createApp } from "../app.js";
@@ -10,7 +10,7 @@ if (!/test/.test(process.env.DB_NAME || ""))
     "Integration tests require a dedicated DB_NAME containing test.",
   );
 
-test("academic mutations retain history, enforce grade consistency and audit administrative changes", async () => {
+test("academic mutations retain history, enforce grade consistency and audit administrative changes", async (t) => {
   await migrate();
   const tag = randomBytes(6).toString("hex"),
     password = "Route regression password " + tag,
@@ -82,10 +82,14 @@ test("academic mutations retain history, enforce grade consistency and audit adm
     await new Promise((r) => server.once("listening", r));
     const base = "http://127.0.0.1:" + server.address().port;
     async function api(client, method, route, body, expected = 200) {
-      const headers = {
-        Cookie: client.cookie || "",
-        "X-CSRF-Token": client.csrf || "",
-      };
+      const headers = {};
+      if (client.cookie) headers.Cookie = client.cookie;
+      if (client.csrf) headers["X-CSRF-Token"] = client.csrf;
+      if (client.origin) {
+        headers.Origin = client.origin;
+        headers["Sec-Fetch-Site"] = "cross-site";
+      }
+      if (client.token) headers.Authorization = "Bearer " + client.token;
       if (body !== undefined) headers["Content-Type"] = "application/json";
       const response = await fetch(base + "/api/" + route, {
         method,
@@ -213,6 +217,152 @@ test("academic mutations retain history, enforce grade consistency and audit adm
         )
       )[0].n,
       0,
+    );
+    await t.test(
+      "M2 grades server-recorded steps and stores each delivery once",
+      async () => {
+        const route = "practicas/intentos";
+        const launch = {
+          clase_id: course,
+          laboratorio_id: labId,
+          solicitud_id: randomUUID(),
+        };
+        await api(student, "POST", route, launch, 409);
+        process.env.UNITY_WEBGL_ENABLED = "true";
+        try {
+          await api(teacher, "POST", route, launch, 403);
+          const other = await login("otra");
+          await api(other, "POST", route, launch, 403);
+          await api(student, "POST", route, { ...launch, puntaje: 100 }, 422);
+          await api(
+            student,
+            "POST",
+            "practicas",
+            { clase_id: course, laboratorio_id: labId, completada: true },
+            409,
+          );
+          const unity = { origin: "https://unity.example.invalid" };
+          const tokenLogin = await api(unity, "POST", "auth/token", {
+            email: `estudiante-${tag}@example.invalid`,
+            password,
+          });
+          assert.equal(tokenLogin.tipo, "Bearer");
+          assert.match(tokenLogin.token, /^[A-Za-z0-9_-]{43}$/);
+          assert.equal(unity.cookie, undefined);
+          assert.equal(unity.csrf, undefined);
+          unity.token = tokenLogin.token;
+          assert.equal(
+            (await api(unity, "GET", "auth/me")).user.estudiante_id,
+            studentId,
+          );
+          await api(unity, "GET", "auditoria", undefined, 403);
+          const started = await api(unity, "POST", route, launch, 201);
+          assert.equal(started.rubrica, "m2-v1");
+          assert.equal(started.siguiente_paso, "cargar_material");
+          assert.deepEqual(await api(student, "POST", route, launch), started);
+          const attempt = `${route}/${started.id}`;
+          await api(other, "GET", attempt, undefined, 404);
+          await api(other, "POST", attempt + "/entrega", {}, 404);
+          const step = (paso, expected = 200) =>
+            api(unity, "POST", attempt + "/pasos", { paso }, expected);
+          await step("iniciar_ciclo", 409);
+          await step("inventado", 422);
+          const first = await step("cargar_material");
+          assert.deepEqual(await step("cargar_material"), first);
+          await step("cerrar_puerta");
+          await step("energizar");
+          await step("ensenar_toma");
+          await step("ensenar_deposito");
+          await step("iniciar_ciclo");
+          await step("depositar_pieza", 409);
+          await query(
+            "UPDATE intentos_simulador SET paso_en=TIMESTAMPADD(SECOND,-8,NOW(3)) WHERE id=?",
+            [started.id],
+          );
+          await step("depositar_pieza");
+          assert.equal((await step("aislar_celda")).siguiente_paso, null);
+          const submit = (body = {}, expected = 200) =>
+            api(unity, "POST", attempt + "/entrega", body, expected);
+          await submit({ puntaje: 99 }, 422);
+          application.locals.auditWriter = async () => {
+            throw new Error("Injected M2 audit failure");
+          };
+          try {
+            await submit({}, 500);
+            assert.equal((await api(student, "GET", attempt)).resultado, null);
+          } finally {
+            delete application.locals.auditWriter;
+          }
+          const [delivery, retry] = await Promise.all([submit(), submit()]);
+          assert.deepEqual(delivery, retry);
+          assert.deepEqual(await api(student, "GET", attempt), delivery);
+          assert.equal(delivery.estado, "entregado");
+          assert.equal(delivery.resultado.puntaje, 100);
+          assert.equal(delivery.resultado.completada, true);
+          const { items } = await api(
+            student,
+            "GET",
+            "practicas?clase_id=" + course,
+          );
+          assert.equal(items.length, 1);
+          assert.equal(items[0].id, delivery.resultado.practica_id);
+          assert.equal(items[0].puntaje, 100);
+          assert.equal(
+            (await api(student, "GET", "clases/" + course)).item.mi_nota,
+            null,
+          );
+          const partial = await api(
+            student,
+            "POST",
+            route,
+            { ...launch, solicitud_id: randomUUID() },
+            201,
+          );
+          const partialPath = `${route}/${partial.id}`;
+          await api(student, "POST", partialPath + "/pasos", {
+            paso: "cargar_material",
+          });
+          const assignment = `clases/${course}/laboratorios`;
+          await api(
+            teacher,
+            "POST",
+            assignment,
+            { laboratorio_id: labId, fecha_limite: "2000-01-01" },
+            201,
+          );
+          await api(student, "POST", partialPath + "/entrega", {}, 409);
+          await api(
+            teacher,
+            "POST",
+            assignment,
+            { laboratorio_id: labId },
+            201,
+          );
+          const result = await api(
+            student,
+            "POST",
+            partialPath + "/entrega",
+            {},
+          );
+          assert.equal(result.resultado.puntaje, 10);
+          assert.equal(result.resultado.completada, false);
+          await api(
+            admin,
+            "DELETE",
+            "practicas/" + delivery.resultado.practica_id,
+          );
+          await api(student, "GET", attempt, undefined, 404);
+          await api(student, "POST", route, launch, 404);
+          await api(unity, "POST", "auth/logout", {});
+          await api(unity, "GET", "auth/me", undefined, 401);
+          assert.equal(
+            (await api(student, "GET", "auth/me")).user.estudiante_id,
+            studentId,
+          );
+        } finally {
+          process.env.UNITY_WEBGL_ENABLED = "false";
+        }
+      },
     );
     await api(
       student,

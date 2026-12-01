@@ -35,6 +35,21 @@ callback HTTPS del dominio definitivo y configurar ambas credenciales, o dejar
 ambas vacías para mantener deshabilitado ese acceso. Unity permanece vacío con
 `UNITY_WEBGL_ENABLED=false` hasta publicar y probar la nueva compilación.
 
+## Dominios de HermesSoft
+
+| Servicio | URL pública | Enrutamiento |
+| --- | --- | --- |
+| Web, panel y archivos WebGL | `https://orbit.hermesoft.com` | Enviar el sitio completo a Node, incluidas las rutas relativas `/api/*`, `/simuladores/*` y `/uploads/*`. |
+| API para Unity | `https://apiorbit.hermesoft.com` | Enviar `/api`, `/api/*` y los endpoints `/health/live` y `/health/ready` al mismo proceso Node. |
+
+Apunta ambos dominios al proxy o alojamiento y habilita HTTPS en ambos. Usa una sola instalación de ORBIT con su base MySQL y su almacén de sesiones. Configura `APP_ORIGIN=https://orbit.hermesoft.com` para el panel y Google. Si habilitas Google, registra `https://orbit.hermesoft.com/api/auth/google/callback` como URI de retorno.
+
+Para Node y Caddy instalados directamente en el mismo servidor, usa [hermesoft.env.example](../deploy/node/hermesoft.env.example) y [Caddyfile.hermesoft](../deploy/node/Caddyfile.hermesoft). Inyecta las variables privadas del alojamiento y valida el archivo con `caddy validate --config deploy/node/Caddyfile.hermesoft --adapter caddyfile` antes de cargarlo. El proxy mantiene las rutas y los encabezados de autenticación al reenviar. [Documentación de Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+Con Docker, configura `HOST=0.0.0.0` dentro del contenedor y publica el puerto en el loopback del servidor, como en el ejemplo de abajo. En un alojamiento administrado, asigna ambos hosts a la misma aplicación Node y aplica allí las reglas de enrutamiento de la tabla. Comprueba que el proxy entregue `Authorization` y las solicitudes `OPTIONS` a Node. `TRUST_PROXY=1` corresponde a un único salto de confianza sobre un puerto privado.
+
+Tras actualizar la base con `npm run db:migrate`, comprueba `/health/ready` en ambos dominios y el inicio de sesión en el panel. Para la publicación de Unity y las pruebas de evaluación, sigue la [guía de integración M2](UNITY-M2-API.md).
+
 ## Cuenta de ejecución y preflight
 
 El comando `npm run check:production` **no escribe en MySQL ni envía correos**.

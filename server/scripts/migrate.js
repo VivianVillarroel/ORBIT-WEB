@@ -222,7 +222,7 @@ export async function migrate() {
       "INSERT IGNORE INTO planes(codigo,nombre,precio_mes,descripcion,activo) VALUES('gratis','Gratis',0,'Laboratorios y libros de muestra',1),('premium','Premium',35,'Acceso al catálogo completo; precio editable por administración',1)",
     );
     await query(
-      "INSERT IGNORE INTO orbit_schema_migrations(version) VALUES ('20261029_node'),('20261105_integrity_audit'),('20261105_soft_delete')",
+      "INSERT IGNORE INTO orbit_schema_migrations(version) VALUES ('20261029_node'),('20261105_integrity_audit'),('20261105_soft_delete'),('20261126_intentos_simulador')",
     );
   } finally {
     if (locked) {
